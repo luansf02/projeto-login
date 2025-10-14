@@ -5,54 +5,72 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const cors = require("cors");
 
+
 const app = express();
 const port = 5001;
 
 app.use(cors());
 app.use(express.json());
 
-const SECRET_KEY="123456789";
+const SECRET_KEY = "123456789";
 
-//LOCAL DO ARQUIVO(SIMULA O BANCO DE DADOS)
+//LOCAL DO ARQUIVO (SIMULA O BANCO DE DADOS)
 const localUsuarios = path.join(__dirname,'usuarios.json')
 
-//FUNÇÃO PARA LER O ARQUIVO USUÁRIOS
+// FUNÇÃO PARA LER O ARQUIVO USUARIOS
 const consultarUsuarios = ()=>{
-    const data = fs.readFileSync(localUsuarios,"utf-8")
+    const data = fs.readFileSync(localUsuarios, "utf-8")
     return JSON.parse(data)
 }
 
-//FUNÇÃO PARA GRAVAR DADOS NO AQUIVO USUÁRIOS
-const salvarUsuarios = (users)=>{
+//FUNÇÃO PARA GRAVAR DADOS NO ARQUIVO USUARIOS
+const salvarusuarios = (users)=>{
     fs.writeFileSync(localUsuarios,JSON.stringify(users,null,2))
 }
 
-//ROTA REGISTER 
+
+// ROTA LOGIN
+
+app.post("/login", async(req,res)=>{
+    const {email,senha}= req.body;
+    const users = consultarUsuarios();
+    const user =users.find(user=>user.email ===email)
+
+    if(!user){
+        return res.status(400).json({message:"Usuário/senha inválidos"})
+    }
+    const hashSenha = await bcrypt.compare(senha,user.senha);
+    if(!hashSenha){
+       return res.status(400).json({message:"senha inválida"})
+    }
+    const token = jwt.sign({id:user.id,email:user.email},SECRET_KEY,{expiresIn: "2m"});
+    res.json({message:"Login realizado com sucesso", token})
+})
+
+//ROTA REGISTER
 app.post("/register", async(req,res)=>{
-    //DESTRUCT - PASSANDO OS PARÂMETROS QUE SERÃO UTILIZADOS NA REQUISIÇÃO 
-    const {email,senha}=req.body
+    //destruct - passando os parametros que serão utilizados na requisição
+    const {email,senha}= req.body
 
-if(!email || !senha){
-    return res.status(400).json({message:"Email e senha inválidos!"})
-}
+    if(!email || !senha){ 
+        return res.status(400).json({message: "email e senha inválidos"})
+    }
 
-const users = consultarUsuarios();
-if(users.find(users=>users.email === email)){
-    return res.status(400).json({message:"Email já cadastrado!"})
-}
+    const users = consultarUsuarios();
+    if(users.find(user=>user.email === email)){
+        return res.status(400).json({mssage:"email já cadastrado"})
+    }
 
-//CRIANDO A CRIPTOGRAFIA 
+//CRIANDO A CRIPTOGRAFIA
 const hashSenha = await bcrypt.hash(senha,10);
-const novoUsuario = {id:Date.now(),email,senha:hashSenha};
+const novoUsuario = {id:Date.now(),email, senha:hashSenha};
 users.push(novoUsuario);
-salvarUsuarios(users);
+salvarusuarios(users);
 
-res.status(201).json({message:"Usuário registrado com sucesso!"})
-
+res.status(201).json({message:"Usuário registrado com sucesso"})
 
 })
 
-
 app.listen(port,()=>{
-    console.log(`Servidor rodando na port http://localhost:${port}`)
+    console.log(`Servidor rodando na porta http://localhost:${port}`)
 })
